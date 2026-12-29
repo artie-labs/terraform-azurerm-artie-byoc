@@ -43,6 +43,8 @@ module "artie" {
   artie_cidrs         = ["FROM_ARTIE"]
 
   # Optional.
+  # pod_cidr     = "10.244.0.0/16" # change these two if they overlap your network or databases
+  # service_cidr = "172.20.0.0/16"
   # system_pool = { zones = ["1", "2"], node_count = 2 } # if Azure blocks a zone or size for your subscription
 }
 
