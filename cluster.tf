@@ -86,6 +86,22 @@ resource "azurerm_kubernetes_cluster" "cluster" {
   depends_on = [azurerm_role_assignment.cluster, terraform_data.guardrails]
 }
 
+# What people and programs change in the cluster (kube-audit-admin), and who signs in (guard).
+resource "azurerm_monitor_diagnostic_setting" "audit" {
+  count = var.audit_log == null ? 0 : 1
+
+  name                       = "artie-audit"
+  target_resource_id         = azurerm_kubernetes_cluster.cluster.id
+  log_analytics_workspace_id = var.audit_log.workspace_id
+
+  enabled_log {
+    category = "kube-audit-admin"
+  }
+  enabled_log {
+    category = "guard"
+  }
+}
+
 # The HTTPS endpoint that Artie's control plane calls. Artie points a Kubernetes load balancer at it. In a region with
 # availability zones Azure makes it zone-redundant.
 resource "azurerm_public_ip" "endpoint" {

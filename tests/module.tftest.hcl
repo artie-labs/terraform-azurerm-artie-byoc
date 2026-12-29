@@ -135,16 +135,32 @@ run "settings_can_change" {
   }
 }
 
-run "refuses_an_open_api" {
-  command = plan
+run "artie_can_be_shut_out" {
   variables { artie_cidrs = [] }
-  expect_failures = [var.artie_cidrs]
+  assert {
+    condition     = toset(azurerm_kubernetes_cluster.cluster.api_server_access_profile[0].authorized_ip_ranges) == toset(["198.51.100.2/32", "203.0.113.9/32"])
+    error_message = "Without artie_cidrs, only the customer and the NAT gateway may reach the API."
+  }
 }
 
 run "refuses_the_whole_internet" {
   command = plan
-  variables { customer_cidrs = ["0.0.0.0/0"] }
-  expect_failures = [var.customer_cidrs]
+  variables {
+    artie_cidrs    = ["0.0.0.0/1", "128.0.0.0/1"]
+    customer_cidrs = ["203.0.113.9/0"]
+    nat_cidrs      = ["0.0.0.0/0"]
+  }
+  expect_failures = [var.artie_cidrs, var.customer_cidrs, var.nat_cidrs]
+}
+
+run "refuses_what_is_not_a_range" {
+  command = plan
+  variables {
+    artie_cidrs    = ["not-a-cidr"]
+    customer_cidrs = ["198.51.100.2"]
+    nat_cidrs      = ["2001:db8::/32"]
+  }
+  expect_failures = [var.artie_cidrs, var.customer_cidrs, var.nat_cidrs]
 }
 
 run "refuses_no_nat_address" {
@@ -207,5 +223,22 @@ run "guardrails_are_off_by_default" {
   assert {
     condition     = length(azurerm_policy_definition.guardrail) == 0 && length(azurerm_subscription_policy_assignment.guardrail) == 0
     error_message = "By default there must be no subscription-wide resources."
+  }
+}
+
+run "no_audit_log_by_default" {
+  assert {
+    condition     = length(azurerm_monitor_diagnostic_setting.audit) == 0
+    error_message = "By default there is no diagnostic setting."
+  }
+}
+
+run "audit_log" {
+  variables {
+    audit_log = { workspace_id = "/subscriptions/11111111-1111-4111-8111-111111111111/resourceGroups/logs/providers/Microsoft.OperationalInsights/workspaces/w" }
+  }
+  assert {
+    condition     = toset(azurerm_monitor_diagnostic_setting.audit[0].enabled_log[*].category) == toset(["kube-audit-admin", "guard"])
+    error_message = "The audit log must hold changes and sign-ins."
   }
 }
