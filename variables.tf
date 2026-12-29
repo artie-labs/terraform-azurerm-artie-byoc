@@ -32,9 +32,10 @@ variable "nat_cidrs" {
   type        = list(string)
   description = "The public addresses of the subnet's NAT gateway: x.x.x.x/32 for one IP, or its public IP prefix. The nodes use them to reach the cluster API."
 
+  # Never empty: Azure opens the API to every address when its whole list is empty.
   validation {
-    condition     = length(var.nat_cidrs) > 0 && alltrue([for c in var.nat_cidrs : can(cidrhost(c, 0))]) && !contains(var.nat_cidrs, "0.0.0.0/0")
-    error_message = "nat_cidrs needs at least one address range, such as 203.0.113.9/32, and must not contain 0.0.0.0/0. Without it the nodes cannot join the cluster."
+    condition     = length(var.nat_cidrs) > 0 && alltrue([for c in var.nat_cidrs : try(tonumber(split("/", c)[1]) >= 8 && can(cidrnetmask(c)), false)])
+    error_message = "nat_cidrs needs at least one IPv4 range, such as 203.0.113.9/32, and no range wider than /8. Without it the nodes cannot join the cluster."
   }
 }
 
@@ -52,12 +53,11 @@ variable "service_cidr" {
 
 variable "artie_cidrs" {
   type        = list(string)
-  description = "Artie control plane addresses that may reach the cluster API."
+  description = "Artie control plane addresses that may reach the cluster API. An empty list shuts Artie out."
 
-  # Azure opens the API to every address when the list is empty.
   validation {
-    condition     = length(var.artie_cidrs) > 0 && !contains(var.artie_cidrs, "0.0.0.0/0")
-    error_message = "artie_cidrs needs Artie's addresses and must not contain 0.0.0.0/0."
+    condition     = alltrue([for c in var.artie_cidrs : try(tonumber(split("/", c)[1]) >= 8 && can(cidrnetmask(c)), false)])
+    error_message = "artie_cidrs must be IPv4 ranges, such as 203.0.113.9/32, and none wider than /8."
   }
 }
 
@@ -67,8 +67,8 @@ variable "customer_cidrs" {
   description = "Your addresses that may reach the cluster API."
 
   validation {
-    condition     = !contains(var.customer_cidrs, "0.0.0.0/0")
-    error_message = "customer_cidrs must not contain 0.0.0.0/0."
+    condition     = alltrue([for c in var.customer_cidrs : try(tonumber(split("/", c)[1]) >= 8 && can(cidrnetmask(c)), false)])
+    error_message = "customer_cidrs must be IPv4 ranges, such as 203.0.113.9/32, and none wider than /8."
   }
 }
 
@@ -124,4 +124,10 @@ variable "subscription_guardrails" {
   default     = false
   nullable    = false
   description = "Experimental. Add Azure Policy rules to the whole subscription. Needs Owner on the subscription. They stop Artie from giving its nodes public IPs, and from granting access if someone gives it Contributor later."
+}
+
+variable "audit_log" {
+  type        = object({ workspace_id = string })
+  default     = null
+  description = "Send the Kubernetes audit log to your Log Analytics workspace, so you can see what Artie changes in the cluster: { workspace_id = \"<resource ID>\" }. Azure charges for it. Without it, AKS keeps no audit log."
 }

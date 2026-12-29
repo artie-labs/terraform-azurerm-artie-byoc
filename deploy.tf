@@ -1,6 +1,7 @@
 # Artie uses this identity. In Azure it can only get the connection details of this one cluster. It is admin only inside
-# Kubernetes. To cut Artie off, delete azurerm_role_assignment.deploy and take artie_cidrs off the cluster API, because an
-# admin can make other Kubernetes accounts. Deleting only the identity is not enough: its token lives up to a day.
+# Kubernetes. To cut Artie off, all of these are needed, because an admin can make other Kubernetes accounts: set
+# artie_cidrs to [], delete azurerm_role_assignment.deploy and azurerm_federated_identity_credential.artie_aws, and remove
+# the role bindings and service accounts that Artie made. Deleting only the identity leaves a token that lives up to a day.
 resource "azurerm_user_assigned_identity" "deploy" {
   name                = "${var.cluster_name}-artie-deploy"
   location            = var.location
