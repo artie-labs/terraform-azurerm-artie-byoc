@@ -17,7 +17,7 @@ resource "azurerm_kubernetes_cluster" "cluster" {
   dns_prefix          = var.cluster_name
   sku_tier            = "Standard"
 
-  # Only Entra identities can sign in. A local account is a certificate that nobody can take back.
+  # No local admin account. It is a certificate that nobody can take back.
   local_account_disabled = true
   # Run command would run pods for anyone with that Azure permission, past the API address list.
   run_command_enabled = false

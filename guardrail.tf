@@ -1,6 +1,7 @@
-# Guardrails. A second layer on top of the narrow roles in deploy.tf and identities.tf: it still holds when someone
-# grants one of these identities a broad role later. Azure Policy checks every create and update in the subscription,
-# also in the group that AKS makes for its nodes. It does not check deletes or actions such as listing keys.
+# Guardrails, off by default. A second layer on top of the narrow roles in deploy.tf and identities.tf: it still holds
+# when someone grants one of these identities Contributor later. It does not hold against a role that can delete
+# policies, such as Owner. Azure Policy checks every create and update in the subscription, also in the group that AKS
+# makes for its nodes. It does not check deletes or actions such as listing keys.
 #
 # Terraform creates these before the cluster and before Artie can sign in, so a missing permission stops the install
 # early. Azure can need up to half an hour before it enforces a new policy.

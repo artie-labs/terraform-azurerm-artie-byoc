@@ -121,6 +121,7 @@ variable "host_encryption" {
 
 variable "subscription_guardrails" {
   type        = bool
-  default     = true
-  description = "Add Azure Policy rules to the whole subscription. Needs Owner on the subscription. Without them, nothing limits a broad role that someone grants Artie later, and Artie could give its nodes public IPs."
+  default     = false
+  nullable    = false
+  description = "Experimental. Add Azure Policy rules to the whole subscription. Needs Owner on the subscription. They stop Artie from giving its nodes public IPs, and from granting access if someone gives it Contributor later."
 }

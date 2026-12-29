@@ -6,13 +6,6 @@ mock_provider "azurerm" {
       tenant_id       = "22222222-2222-4222-8222-222222222222"
     }
   }
-  mock_resource "azurerm_user_assigned_identity" {
-    defaults = {
-      id           = "/subscriptions/11111111-1111-4111-8111-111111111111/resourceGroups/artie/providers/Microsoft.ManagedIdentity/userAssignedIdentities/mock"
-      client_id    = "33333333-3333-4333-8333-333333333333"
-      principal_id = "44444444-4444-4444-8444-444444444444"
-    }
-  }
   mock_resource "azurerm_public_ip" {
     defaults = { id = "/subscriptions/11111111-1111-4111-8111-111111111111/resourceGroups/artie/providers/Microsoft.Network/publicIPAddresses/mock" }
   }
@@ -25,6 +18,20 @@ mock_provider "azurerm" {
   mock_resource "azurerm_policy_definition" {
     defaults = { id = "/subscriptions/11111111-1111-4111-8111-111111111111/providers/Microsoft.Authorization/policyDefinitions/mock" }
   }
+}
+
+# Three different IDs, so a missing one shows.
+override_resource {
+  target = azurerm_user_assigned_identity.deploy
+  values = { id = "/subscriptions/11111111-1111-4111-8111-111111111111/resourceGroups/artie/providers/Microsoft.ManagedIdentity/userAssignedIdentities/deploy", principal_id = "00000000-0000-4000-8000-00000000000d", client_id = "33333333-3333-4333-8333-333333333333" }
+}
+override_resource {
+  target = azurerm_user_assigned_identity.cluster
+  values = { id = "/subscriptions/11111111-1111-4111-8111-111111111111/resourceGroups/artie/providers/Microsoft.ManagedIdentity/userAssignedIdentities/cluster", principal_id = "00000000-0000-4000-8000-00000000000c", client_id = "33333333-3333-4333-8333-333333333333" }
+}
+override_resource {
+  target = azurerm_user_assigned_identity.node
+  values = { id = "/subscriptions/11111111-1111-4111-8111-111111111111/resourceGroups/artie/providers/Microsoft.ManagedIdentity/userAssignedIdentities/node", principal_id = "00000000-0000-4000-8000-00000000000e", client_id = "33333333-3333-4333-8333-333333333333" }
 }
 
 variables {
@@ -87,6 +94,10 @@ run "artie_can_only_reach_the_cluster" {
   assert {
     condition     = azurerm_federated_identity_credential.artie_aws.subject == var.artie_principal_arn && azurerm_federated_identity_credential.artie_aws.issuer == var.artie_issuer
     error_message = "Only Artie's role may sign in."
+  }
+  assert {
+    condition     = azurerm_role_assignment.deploy.principal_id == azurerm_user_assigned_identity.deploy.principal_id && alltrue([for a in azurerm_role_assignment.cluster : a.principal_id == azurerm_user_assigned_identity.cluster.principal_id])
+    error_message = "Each role must go to its own identity, and the node identity must get none."
   }
 }
 
@@ -159,5 +170,42 @@ run "takes_a_nat_prefix" {
   assert {
     condition     = contains(azurerm_kubernetes_cluster.cluster.api_server_access_profile[0].authorized_ip_ranges, "203.0.113.16/28")
     error_message = "A NAT gateway with a public IP prefix must work."
+  }
+}
+
+run "guardrails_cover_the_whole_subscription" {
+  variables { subscription_guardrails = true }
+  assert {
+    condition     = toset(keys(azurerm_subscription_policy_assignment.guardrail)) == toset(["access", "node-ip"])
+    error_message = "Both guardrails must be on."
+  }
+  assert {
+    condition     = alltrue([for a in azurerm_subscription_policy_assignment.guardrail : a.subscription_id == "/subscriptions/11111111-1111-4111-8111-111111111111"])
+    error_message = "The guardrails must cover the subscription, or they miss the node resource group."
+  }
+  assert {
+    condition     = alltrue([for d in azurerm_policy_definition.guardrail : jsondecode(d.policy_rule).then.effect == "deny" && d.mode == "All"])
+    error_message = "The guardrails must deny, not only report."
+  }
+}
+
+run "guardrails_list_all_three_identities" {
+  variables { subscription_guardrails = true }
+  assert {
+    condition = toset(jsondecode(azurerm_policy_definition.guardrail["access"].policy_rule).if.allOf[1].in) == toset([
+      "00000000-0000-4000-8000-00000000000d", "00000000-0000-4000-8000-00000000000c", "00000000-0000-4000-8000-00000000000e",
+    ])
+    error_message = "The access guardrail must list the deploy, cluster and node identities."
+  }
+  assert {
+    condition     = toset([for c in jsondecode(azurerm_policy_definition.guardrail["access"].policy_rule).if.allOf[0].anyOf : c.like]) == toset(["Microsoft.Authorization/*", "Microsoft.ManagedIdentity/*"])
+    error_message = "The access guardrail must cover role grants and identities."
+  }
+}
+
+run "guardrails_are_off_by_default" {
+  assert {
+    condition     = length(azurerm_policy_definition.guardrail) == 0 && length(azurerm_subscription_policy_assignment.guardrail) == 0
+    error_message = "By default there must be no subscription-wide resources."
   }
 }
