@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.0
+
+First version for production. The module is the same as 0.1.1.
+
+Tested in Azure:
+
+- Install from the registry, and a second plan with no changes
+- Artie signs in without a client secret and deploys to the cluster. Azure refuses the same sign-in with the external ID of a different customer.
+- `artie_cidrs = []` stops Artie's connection to the cluster API
+- `audit_log` records what Artie changes in the cluster
+- Kafka on Azure disks keeps all its messages when a broker stops, and pods on different nodes share an Azure Files volume
+- `terraform destroy` deletes everything, the node resource group included
+
+Not tested yet:
+
+- `subscription_guardrails = true`. It is experimental and off by default.
+- An install in a new subscription. Our tests used one resource group in a subscription that we already had.
+- A full Artie pipeline that copies data on this cluster
+
 ## 0.1.1
 
 - `artie_cidrs` can be empty, to keep Artie away from the cluster API. The README gives all the steps to remove Artie's access.
