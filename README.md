@@ -2,7 +2,7 @@
 
 This Terraform module creates the resources that [Artie](https://www.artie.com) needs in your Azure subscription. You apply it. Artie gets a keyless login that is admin inside the new AKS cluster. Outside Kubernetes, its own login has one permission: to read the connection details of that cluster. Through Kubernetes, it can also make AKS add nodes, disks and load balancers.
 
-**Versions 0.x are for tests. Do not use them for production.** Artie's sign-in and the optional guardrails are not tested in Azure yet.
+**What we tested in Azure:** the [changelog](CHANGELOG.md) lists what each version was tested with, and what was not tested. The optional guardrails are experimental.
 
 ## What it creates
 
@@ -52,7 +52,7 @@ AKS does not keep a Kubernetes audit log by default. To see what Artie changes i
 audit_log = { workspace_id = "WORKSPACE_RESOURCE_ID" }
 ```
 
-The log contains changes and sign-ins. It does not contain `get` and `list` requests. Azure charges for the log. We have not tested this setting in Azure yet.
+The log contains changes and sign-ins. It does not contain `get` and `list` requests. Azure charges for the log.
 
 ## Before you start
 

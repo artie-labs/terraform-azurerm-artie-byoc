@@ -26,7 +26,7 @@ provider "azurerm" {
 
 module "artie" {
   source  = "artie-labs/artie-byoc/azurerm"
-  version = "0.1.1"
+  version = "1.0.0"
 
   # You fill in these.
   resource_group_name = "RESOURCE_GROUP" # an existing group
