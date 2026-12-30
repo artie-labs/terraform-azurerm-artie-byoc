@@ -11,13 +11,13 @@ Tested in Azure:
 - `artie_cidrs = []` stops Artie's connection to the cluster API
 - `audit_log` records what Artie changes in the cluster
 - Kafka on Azure disks keeps all its messages when a broker stops, and pods on different nodes share an Azure Files volume
+- A full Artie pipeline from Postgres to Postgres on this cluster: a first copy of 1,000 rows, then 500 inserts, 100 updates and 50 deletes. All values in the source and the destination are the same.
 - `terraform destroy` deletes everything, the node resource group included
 
 Not tested yet:
 
 - `subscription_guardrails = true`. It is experimental and off by default.
 - An install in a new subscription. Our tests used one resource group in a subscription that we already had.
-- A full Artie pipeline that copies data on this cluster
 
 ## 0.1.1
 
